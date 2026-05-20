@@ -335,7 +335,7 @@
       try {
         await fetch(API_BASE + "/broadcast-settings", {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', 'ngrok-skip-browser-warning': 'true' },
           body: JSON.stringify({
             current_time: bgmPlayer.currentTime,
             duration: bgmPlayer.duration || 0
@@ -348,7 +348,11 @@
     async function poll() {
       try {
         // 4.1 Message fetch
-        const msgRes = await fetch(API_BASE + "/latest-response");
+        const msgRes = await fetch(API_BASE + "/latest-response", {
+            headers: {
+                'ngrok-skip-browser-warning': 'true'
+            }
+        });
         if (msgRes.ok) {
           const msgData = await msgRes.json();
           if (msgData.timestamp > lastMsgTimestamp && msgData.content) {
@@ -368,7 +372,11 @@
         }
 
         // 4.2 Settings fetch
-        const setRes = await fetch(API_BASE + "/broadcast-settings");
+        const setRes = await fetch(API_BASE + "/broadcast-settings", {
+          headers: {
+                'ngrok-skip-browser-warning': 'true'
+          }
+        });
         if (setRes.ok) {
           const setData = await setRes.json();
 

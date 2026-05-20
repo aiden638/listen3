@@ -379,7 +379,7 @@
       try {
         const res = await fetch(API_BASE + "/chat", {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json','ngrok-skip-browser-warning': 'true' },
           body: JSON.stringify({ message: text })
         });
         
@@ -401,7 +401,12 @@
     // 3. API Broadcast Settings Handlers
     async function fetchSettings() {
       try {
-        const res = await fetch(API_BASE + "/broadcast-settings");
+        const res = await fetch(API_BASE + "/broadcast-settings", {
+            headers: {
+                'ngrok-skip-browser-warning': 'true'
+            }
+        });
+          
         if (res.ok) {
           const data = await res.json();
           settings = data;
@@ -416,7 +421,7 @@
       try {
         const res = await fetch(API_BASE + "/broadcast-settings", {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json','ngrok-skip-browser-warning': 'true' },
           body: JSON.stringify(updates)
         });
         if (res.ok) {
