@@ -234,7 +234,9 @@
   </div>
 
   <script>
-    const API_BASE = "https://freeing-wake-timing.ngrok-free.dev";
+    const API_BASE =
+      window.API_BASE_URL ||
+      "https://freeing-wake-timing.ngrok-free.dev";
     
     // Application State
     let messages = [];
