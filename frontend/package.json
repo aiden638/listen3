@@ -4,7 +4,9 @@
   "private": true,
   "description": "들어줘 - 방송 제어 대시보드 (Zero-Dependency Node 8.10.0 호환버전)",
   "scripts": {
-    "dev": "node server.js 5173"
+    "dev": "node server.js 5173",
+    "start": "node server.js 5173",
+    "build": "echo no build needed"
   },
   "dependencies": {},
   "devDependencies": {}

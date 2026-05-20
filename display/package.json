@@ -4,7 +4,9 @@
   "private": true,
   "description": "들어줘 - 방송 송출 화면 (Zero-Dependency Node 8.10.0 호환버전)",
   "scripts": {
-    "dev": "node server.js 5174"
+    "dev": "node server.js 5174",
+    "start": "node server.js 5174",
+    "build": "echo no build needed"
   },
   "dependencies": {},
   "devDependencies": {}
