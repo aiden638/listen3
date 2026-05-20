@@ -5,7 +5,7 @@ import {
 } from 'lucide-react';
 import './index.css';
 
-const API_BASE = "http://localhost:8000";
+const API_BASE = "https://freeing-wake-timing.ngrok-free.dev";
 
 function App() {
   const [messages, setMessages] = useState([]);

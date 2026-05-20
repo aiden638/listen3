@@ -1,12 +1,463 @@
 <!DOCTYPE html>
 <html lang="ko">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>AI Display</title>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.jsx"></script>
-  </body>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>들어줘 - 방송 송출 화면</title>
+  <link rel="stylesheet" href="src/index.css">
+  <link rel="stylesheet" href="src/App.css">
+  <style>
+    /* Ensure styles are perfectly active and OBS transparent-friendly */
+    body {
+      background-color: transparent !important;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="display-root">
+    <div class="display-container mode-live" id="main-container">
+      <div class="bg-overlay"></div>
+      
+      <!-- Audio Start Overlay -->
+      <div class="audio-start-overlay" id="audio-start-overlay">
+        <div class="start-btn">
+          <!-- Play Icon -->
+          <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+          <span>방송 환경 준비 완료 (클릭하여 오디오 활성화)</span>
+        </div>
+      </div>
+
+      <audio id="bgm-player" loop></audio>
+
+      <!-- LIVE SCENE -->
+      <div class="scene-live animate-fade-in" id="live-scene" style="display: none;">
+        <!-- Draggable Speech Bubble -->
+        <div 
+          id="draggable-bubble"
+          class="speech-bubble draggable waiting"
+          style="position: absolute;"
+        >
+          <div class="bubble-content" id="bubble-text-wrap" style="font-size: 24px;">
+            <!-- MessageSquare Icon -->
+            <svg class="bubble-icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+            <p id="subtitles-text">메시지를 기다리는 중...</p>
+          </div>
+          <div class="bubble-tail"></div>
+          <div class="resize-handle" id="bubble-resize-trigger"></div>
+          <div class="drag-icon-hint">
+            <!-- Move Icon -->
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="5 9 2 12 5 15"></polyline><polyline points="9 5 12 2 15 5"></polyline><polyline points="15 19 12 22 9 19"></polyline><polyline points="19 9 22 12 19 15"></polyline><line x1="2" y1="12" x2="22" y2="12"></line><line x1="12" y1="2" x2="12" y2="22"></line></svg>
+          </div>
+        </div>
+
+        <!-- Draggable Character -->
+        <div 
+          id="draggable-char"
+          class="character-container draggable animate-float"
+          style="position: absolute;"
+        >
+          <div class="character-body" id="char-body">
+            <div class="eye left" id="eye-left"></div>
+            <div class="eye right" id="eye-right"></div>
+            <div class="mouth" id="char-mouth"></div>
+            <div class="blush"></div>
+          </div>
+          <div class="character-shadow" id="char-shadow"></div>
+          <div class="resize-handle char-resize" id="char-resize-trigger"></div>
+          <div class="drag-icon-hint char-hint">
+            <!-- Move Icon -->
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="5 9 2 12 5 15"></polyline><polyline points="9 5 12 2 15 5"></polyline><polyline points="15 19 12 22 9 19"></polyline><polyline points="19 9 22 12 19 15"></polyline><line x1="2" y1="12" x2="22" y2="12"></line><line x1="12" y1="2" x2="12" y2="22"></line></svg>
+          </div>
+        </div>
+
+        <!-- Music Bar (Live Scene Only) -->
+        <div class="music-bar-container fixed-bottom" id="live-music-bar">
+          <div class="music-card" id="music-card-wrapper">
+            <div class="music-visualizer">
+              <div class="bar" style="animation-delay: 0s;"></div>
+              <div class="bar" style="animation-delay: 0.2s;"></div>
+              <div class="bar" style="animation-delay: 0.4s;"></div>
+              <div class="bar" style="animation-delay: 0.6s;"></div>
+              <div class="bar" style="animation-delay: 0.8s;"></div>
+            </div>
+            <div class="music-info-wrap">
+              <div class="music-header">
+                <!-- Music Icon -->
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>
+                <span class="label">NOW PLAYING</span>
+              </div>
+              <div class="music-title-scroll">
+                <div class="marquee-inner">
+                  <span id="live-music-title">현재 재생 중인 음악이 없습니다</span>
+                  <span id="live-music-title-dup">현재 재생 중인 음악이 없습니다</span>
+                </div>
+              </div>
+              <div class="progress-container">
+                <div class="progress-bar" id="live-music-progress"></div>
+              </div>
+            </div>
+            <div class="audio-status">
+              <!-- Volume2 Icon -->
+              <svg id="volume-indicator-icon" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- WAIT SCENE -->
+      <div class="scene-wait animate-fade-in" id="wait-scene" style="display: none;">
+        <div class="wait-content">
+          <div class="wait-status">
+            <!-- Clock Icon -->
+            <svg class="animate-spin-slow" xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+            <span>STARTING SOON</span>
+          </div>
+          <h1 class="wait-title">곧 방송이 시작됩니다!</h1>
+          <div class="wait-music-info glass-card">
+            <div class="music-icon-ring animate-pulse">
+              <!-- Music Icon -->
+              <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>
+            </div>
+            <div class="music-details">
+              <span class="now-playing-label">NOW PLAYING</span>
+              <h2 class="music-title-large" id="wait-music-title">현재 재생 중인 음악이 없습니다</h2>
+              <div class="wait-progress-container">
+                <div class="wait-progress-bar" id="wait-music-progress" style="width: 0%;"></div>
+              </div>
+            </div>
+          </div>
+          <div class="social-hints">
+            <div class="hint-item">
+              <!-- Sparkles Icon -->
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/><path d="m5 3 1 2.5L8.5 6 6 7 5 9.5 4 7 1.5 6 4 5.5z"/><path d="m19 17 1 2.5 2.5.5-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1z"/></svg>
+              <span>대화하며 기다려주세요!</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    const API_BASE = "https://freeing-wake-timing.ngrok-free.dev";
+
+    // Application State
+    let latestMessage = "메시지를 기다리는 중...";
+    let lastMsgTimestamp = 0;
+    let hasReceivedMessage = false;
+    let isAudioStarted = false;
+    let currentMusicUrl = null;
+
+    let settings = {
+      bg_image: null,
+      music_url: null,
+      music_title: "현재 재생 중인 음악이 없습니다",
+      font_size: 24,
+      mode: 'live',
+      is_playing: true,
+      current_time: 0,
+      duration: 0,
+      show_character: true,
+      timestamp: 0
+    };
+
+    // Layout State (Loaded from LocalStorage)
+    let bubbleLayout = { x: 50, y: 30, w: 400, h: 'auto' };
+    let charLayout = { x: 50, y: 70, w: 180, h: 180 };
+
+    try {
+      const savedBubble = localStorage.getItem('bubbleLayout');
+      if (savedBubble) bubbleLayout = JSON.parse(savedBubble);
+      const savedChar = localStorage.getItem('charLayout');
+      if (savedChar) charLayout = JSON.parse(savedChar);
+    } catch (e) {
+      console.error("Layout load error:", e);
+    }
+
+    // DOM Elements
+    const mainContainer = document.getElementById('main-container');
+    const audioStartOverlay = document.getElementById('audio-start-overlay');
+    const bgmPlayer = document.getElementById('bgm-player');
+    
+    const liveScene = document.getElementById('live-scene');
+    const waitScene = document.getElementById('wait-scene');
+    
+    const dragBubble = document.getElementById('draggable-bubble');
+    const subtitlesText = document.getElementById('subtitles-text');
+    const bubbleTextWrap = document.getElementById('bubble-text-wrap');
+    
+    const dragChar = document.getElementById('draggable-char');
+    const charBody = document.getElementById('char-body');
+    const charShadow = document.getElementById('char-shadow');
+    const eyeLeft = document.getElementById('eye-left');
+    const eyeRight = document.getElementById('eye-right');
+    const charMouth = document.getElementById('char-mouth');
+    
+    const liveMusicBar = document.getElementById('live-music-bar');
+    const musicCardWrapper = document.getElementById('music-card-wrapper');
+    const liveMusicTitle = document.getElementById('live-music-title');
+    const liveMusicTitleDup = document.getElementById('live-music-title-dup');
+    const liveMusicProgress = document.getElementById('live-music-progress');
+    const volumeIndicatorIcon = document.getElementById('volume-indicator-icon');
+
+    const waitMusicTitle = document.getElementById('wait-music-title');
+    const waitMusicProgress = document.getElementById('wait-music-progress');
+
+    // Initialize Draggable Layout positions on screen
+    applyLayouts();
+
+    // 1. Audio Activation Handler (Browser Auto-play Policy Workaround)
+    audioStartOverlay.addEventListener('click', () => {
+      isAudioStarted = true;
+      audioStartOverlay.style.display = 'none';
+      bgmPlayer.play().catch(err => console.log("Init audio play trigger error:", err));
+    });
+
+    // 2. Drag & Resize Mechanism (Pure Vanilla JS)
+    let dragging = null; // 'bubble' | 'char' | 'resize-bubble' | 'resize-char'
+    let offset = { x: 0, y: 0 };
+
+    function getDraggableTarget(el, type) {
+      if (type === 'bubble') return dragBubble;
+      if (type === 'char') return dragChar;
+      return null;
+    }
+
+    function handleMouseDown(e, type) {
+      if (e.button !== 0) return; // Left click only
+      dragging = type;
+      e.stopPropagation();
+
+      const el = e.currentTarget;
+      if (type === 'bubble' || type === 'char') {
+        const target = getDraggableTarget(el, type);
+        const rect = target.getBoundingClientRect();
+        offset.x = e.clientX - rect.left;
+        offset.y = e.clientY - rect.top;
+        target.classList.add('dragging');
+      } else if (type === 'resize-bubble') {
+        const rect = dragBubble.getBoundingClientRect();
+        offset.x = rect.left;
+        offset.y = rect.top;
+      } else if (type === 'resize-char') {
+        const rect = dragChar.getBoundingClientRect();
+        offset.x = rect.left;
+        offset.y = rect.top;
+      }
+    }
+
+    window.addEventListener('mousemove', (e) => {
+      if (!dragging) return;
+
+      if (dragging === 'bubble') {
+        const x = ((e.clientX - offset.x) / window.innerWidth) * 100;
+        const y = ((e.clientY - offset.y) / window.innerHeight) * 100;
+        bubbleLayout.x = x;
+        bubbleLayout.y = y;
+        applyLayouts();
+      } else if (dragging === 'char') {
+        const x = ((e.clientX - offset.x) / window.innerWidth) * 100;
+        const y = ((e.clientY - offset.y) / window.innerHeight) * 100;
+        charLayout.x = x;
+        charLayout.y = y;
+        applyLayouts();
+      } else if (dragging === 'resize-bubble') {
+        const w = Math.max(200, e.clientX - offset.x);
+        const h = Math.max(100, e.clientY - offset.y);
+        bubbleLayout.w = w;
+        bubbleLayout.h = h;
+        applyLayouts();
+      } else if (dragging === 'resize-char') {
+        const size = Math.max(80, e.clientX - offset.x);
+        charLayout.w = size;
+        charLayout.h = size;
+        applyLayouts();
+      }
+    });
+
+    window.addEventListener('mouseup', () => {
+      if (dragging) {
+        dragBubble.classList.remove('dragging');
+        dragChar.classList.remove('dragging');
+        
+        // Save to LocalStorage
+        localStorage.setItem('bubbleLayout', JSON.stringify(bubbleLayout));
+        localStorage.setItem('charLayout', JSON.stringify(charLayout));
+        
+        dragging = null;
+      }
+    });
+
+    // Attach Event Listeners to DOM elements
+    dragBubble.addEventListener('mousedown', (e) => handleMouseDown(e, 'bubble'));
+    dragChar.addEventListener('mousedown', (e) => handleMouseDown(e, 'char'));
+    
+    document.getElementById('bubble-resize-trigger').addEventListener('mousedown', (e) => handleMouseDown(e, 'resize-bubble'));
+    document.getElementById('char-resize-trigger').addEventListener('mousedown', (e) => handleMouseDown(e, 'resize-char'));
+
+    function applyLayouts() {
+      // Bubble layout apply
+      dragBubble.style.left = bubbleLayout.x + "%";
+      dragBubble.style.top = bubbleLayout.y + "%";
+      dragBubble.style.width = typeof bubbleLayout.w === 'number' ? bubbleLayout.w + "px" : bubbleLayout.w;
+      dragBubble.style.height = typeof bubbleLayout.h === 'number' ? bubbleLayout.h + "px" : bubbleLayout.h;
+
+      // Character layout apply
+      dragChar.style.left = charLayout.x + "%";
+      dragChar.style.top = charLayout.y + "%";
+      dragChar.style.width = charLayout.w + "px";
+      dragChar.style.height = charLayout.h + "px";
+      
+      // Dynamic adjustments inside the character elements
+      charBody.style.borderRadius = (charLayout.w * 0.25) + "px";
+      eyeLeft.style.top = (charLayout.h * 0.33) + "px";
+      eyeLeft.style.left = (charLayout.w * 0.25) + "px";
+      eyeRight.style.top = (charLayout.h * 0.33) + "px";
+      eyeRight.style.right = (charLayout.w * 0.25) + "px";
+      charMouth.style.bottom = (charLayout.h * 0.33) + "px";
+      charMouth.style.width = (charLayout.w * 0.2) + "px";
+      
+      const blushEl = charBody.querySelector('.blush');
+      if (blushEl) {
+        blushEl.style.top = (charLayout.h * 0.5) + "px";
+        blushEl.style.width = (charLayout.w * 0.15) + "px";
+      }
+      charShadow.style.width = (charLayout.w * 0.6) + "px";
+    }
+
+    // 3. Time Reporting Back to Control Panel
+    async function reportPlaybackStatus() {
+      if (!bgmPlayer || !isAudioStarted || bgmPlayer.paused) return;
+      try {
+        await fetch(API_BASE + "/broadcast-settings", {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            current_time: bgmPlayer.currentTime,
+            duration: bgmPlayer.duration || 0
+          })
+        });
+      } catch (e) {}
+    }
+
+    // 4. Polling API State synchronization (1s interval)
+    async function poll() {
+      try {
+        // 4.1 Message fetch
+        const msgRes = await fetch(API_BASE + "/latest-response");
+        if (msgRes.ok) {
+          const msgData = await msgRes.json();
+          if (msgData.timestamp > lastMsgTimestamp && msgData.content) {
+            latestMessage = msgData.content;
+            lastMsgTimestamp = msgData.timestamp;
+            hasReceivedMessage = true;
+            
+            // Apply Live message updates
+            subtitlesText.textContent = latestMessage;
+            dragBubble.className = "speech-bubble draggable active animate-bubble";
+            
+            // Set character emotion to Happy
+            eyeLeft.classList.add('happy');
+            eyeRight.classList.add('happy');
+            charMouth.classList.add('happy');
+          }
+        }
+
+        // 4.2 Settings fetch
+        const setRes = await fetch(API_BASE + "/broadcast-settings");
+        if (setRes.ok) {
+          const setData = await setRes.json();
+
+          // Apply background image
+          if (setData.bg_image) {
+            mainContainer.style.backgroundImage = "url(" + setData.bg_image + ")";
+            mainContainer.style.backgroundSize = "cover";
+            mainContainer.style.backgroundPosition = "center";
+          } else {
+            mainContainer.style.backgroundImage = "none";
+          }
+
+          // Toggle Scene views Wait or Live
+          if (setData.mode === 'live') {
+            liveScene.style.display = 'block';
+            waitScene.style.display = 'none';
+            mainContainer.className = "display-container mode-live";
+          } else {
+            liveScene.style.display = 'none';
+            waitScene.style.display = 'flex';
+            mainContainer.className = "display-container mode-wait";
+          }
+
+          // Apply subtitle font size
+          bubbleTextWrap.style.fontSize = setData.font_size + "px";
+          const iconEl = bubbleTextWrap.querySelector('.bubble-icon');
+          if (iconEl) {
+            iconEl.setAttribute('width', (setData.font_size * 0.8) + "px");
+            iconEl.setAttribute('height', (setData.font_size * 0.8) + "px");
+          }
+
+          // Character Visibility toggle
+          if (setData.show_character !== false) {
+            dragChar.style.display = 'block';
+          } else {
+            dragChar.style.display = 'none';
+          }
+
+          // BGM Audio controls
+          if (isAudioStarted) {
+            // Play/Pause sync
+            if (setData.is_playing && bgmPlayer.paused && setData.music_url) {
+              bgmPlayer.play().catch(e => console.log(e));
+            } else if (!setData.is_playing && !bgmPlayer.paused) {
+              bgmPlayer.pause();
+            }
+
+            // Remote Seeking (if control panel has seeks > 3s diff)
+            if (Math.abs(setData.current_time - bgmPlayer.currentTime) > 3) {
+              bgmPlayer.currentTime = setData.current_time;
+            }
+          }
+
+          // BGM source URL change handler
+          if (setData.music_url && setData.music_url !== currentMusicUrl) {
+            currentMusicUrl = setData.music_url;
+            bgmPlayer.src = setData.music_url;
+            if (isAudioStarted && setData.is_playing) {
+              bgmPlayer.play().catch(e => console.log(e));
+            }
+          }
+
+          // Update titles & BGM sliders locally
+          settings = setData;
+          
+          liveMusicTitle.textContent = settings.music_title;
+          liveMusicTitleDup.textContent = settings.music_title;
+          waitMusicTitle.textContent = settings.music_title;
+
+          const percentage = settings.duration ? (settings.current_time / settings.duration) * 100 : 0;
+          liveMusicProgress.style.width = percentage + "%";
+          waitMusicProgress.style.width = percentage + "%";
+
+          if (settings.is_playing && settings.music_url) {
+            musicCardWrapper.classList.add('playing');
+            volumeIndicatorIcon.classList.add('text-accent');
+            volumeIndicatorIcon.classList.remove('text-muted');
+          } else {
+            musicCardWrapper.classList.remove('playing');
+            volumeIndicatorIcon.classList.remove('text-accent');
+            volumeIndicatorIcon.classList.add('text-muted');
+          }
+        }
+      } catch (err) {
+        console.error("Polling sync error:", err);
+      }
+    }
+
+    // Run Polling Intervals
+    setInterval(poll, 1000);
+    setInterval(reportPlaybackStatus, 2000);
+  </script>
+</body>
 </html>

@@ -1,13 +1,584 @@
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>frontend</title>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.jsx"></script>
-  </body>
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>들어줘 - 방송 제어 대시보드</title>
+  <link rel="stylesheet" href="src/index.css">
+  <style>
+    /* Additional layouts & fixes for React-free custom vanilla architecture */
+    .typing-dots-mini {
+      align-self: flex-start;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--glass-border);
+      padding: 12px 18px;
+      border-radius: 16px;
+      font-size: 0.9rem;
+      color: var(--text-dim);
+      font-weight: 800;
+      animation: pulse 1.5s infinite;
+    }
+    @keyframes pulse { 0%, 100% { opacity: 0.5; } 50% { opacity: 1; } }
+    
+    .empty-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      color: var(--text-dim);
+      gap: 16px;
+      opacity: 0.7;
+    }
+    
+    .empty-state p {
+      font-size: 0.95rem;
+      font-weight: 600;
+    }
+
+    /* Deck helper styling for slider sync */
+    .deck-slider-container {
+      position: relative;
+      width: 100%;
+      display: flex;
+      align-items: center;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="layout-split">
+    <!-- Left: Chat Control -->
+    <section class="chat-large-area glass-card" id="chat-panel" style="width: 500px;">
+      <div class="section-header">
+        <div class="title-group">
+          <!-- MessageSquare Icon -->
+          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#6366f1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+          <h1>라이브 채팅 컨트롤</h1>
+        </div>
+        <div class="status-badge">
+          <div class="status-dot"></div>
+          <span>ONLINE</span>
+        </div>
+      </div>
+      
+      <div class="chat-messages-scroll" id="chat-messages">
+        <!-- Default Empty State -->
+        <div class="empty-state" id="empty-chat-state">
+          <!-- Sparkles Icon -->
+          <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/><path d="m5 3 1 2.5L8.5 6 6 7 5 9.5 4 7 1.5 6 4 5.5z"/><path d="m19 17 1 2.5 2.5.5-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1z"/></svg>
+          <p>시청자와의 실시간 소통을 시작하세요!</p>
+        </div>
+      </div>
+
+      <form class="chat-input-footer" id="chat-form">
+        <input 
+          type="text" 
+          id="chat-input"
+          placeholder="메시지 입력..."
+          required
+          autocomplete="off"
+        />
+        <button type="submit" class="send-btn-circle" id="chat-send-btn">
+          <!-- Send Icon -->
+          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+        </button>
+      </form>
+    </section>
+
+    <!-- Resize Handle -->
+    <div class="resizer-handle" id="resizer">
+      <div class="resizer-line"></div>
+    </div>
+
+    <!-- Right: Modular Grid Area -->
+    <main class="right-dashboard-area">
+      <div class="modular-grid" id="modular-grid" style="--tile-size: 260px;">
+        
+        <!-- 1. Mode Tile (1x1) -->
+        <div class="tile-node glass-card">
+          <div class="tile-header-node">
+            <!-- Monitor Icon -->
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>
+            <span>장면 모드</span>
+          </div>
+          <div class="tile-content-node">
+            <div class="mode-stack">
+              <button class="mode-btn-node" id="mode-btn-wait">대기 모드</button>
+              <button class="mode-btn-node" id="mode-btn-live">라이브 송출</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. Font Tile (1x1) -->
+        <div class="tile-node glass-card">
+          <div class="tile-header-node">
+            <!-- Type Icon -->
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 7 4 4 20 4 20 7"></polyline><line x1="9" y1="20" x2="15" y2="20"></line><line x1="12" y1="4" x2="12" y2="20"></line></svg>
+            <span>자막 크기</span>
+          </div>
+          <div class="tile-content-node">
+            <div class="font-node-val"><span id="font-size-val">24</span><span>px</span></div>
+            <input 
+              type="range" min="16" max="60" value="24" id="font-size-range"
+              style="width:100%; cursor:pointer;"
+            />
+          </div>
+        </div>
+
+        <!-- 3. BG Tile (1x1) -->
+        <div class="tile-node glass-card">
+          <div class="tile-header-node">
+            <!-- ImageIcon -->
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
+            <span>배경 소스</span>
+          </div>
+          <div class="tile-content-node media-container-node" id="bg-container">
+            <!-- Rendered by JavaScript dynamically -->
+          </div>
+        </div>
+
+        <!-- 4. BGM Source Load Tile (1x1) -->
+        <div class="tile-node glass-card">
+          <div class="tile-header-node">
+            <!-- ListMusic Icon -->
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15V3H9v12"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle><line x1="3" y1="6" x2="6" y2="6"></line><line x1="3" y1="10" x2="6" y2="10"></line></svg>
+            <span>BGM 선택</span>
+          </div>
+          <div class="tile-content-node">
+            <label class="upload-placeholder-node" style="width:100%; height:100%; display:flex; justify-content:center; align-items:center;">
+              <!-- Music Icon -->
+              <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>
+              <span id="music-upload-btn-label">음악 로드</span>
+              <input type="file" id="music-file-input" hidden accept="audio/*" />
+            </label>
+          </div>
+        </div>
+
+        <!-- 5. Character Visibility Tile (1x1) -->
+        <div class="tile-node glass-card">
+          <div class="tile-header-node">
+            <!-- User Icon -->
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+            <span>캐릭터 표시 설정</span>
+          </div>
+          <div class="tile-content-node">
+            <div class="visibility-control">
+              <div class="visibility-btn-group">
+                <button class="vis-btn" id="vis-btn-show">ON</button>
+                <button class="vis-btn" id="vis-btn-hide">OFF</button>
+              </div>
+              <div class="vis-hint" id="vis-hint-text">캐릭터가 화면에 보입니다</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 6. BGM Audio Deck (3x1) - LARGE Control Tile -->
+        <div class="tile-node glass-card tile-span-3">
+          <div class="tile-header-node">
+            <!-- Music Icon -->
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>
+            <span>BGM 오디오 실시간 제어 데크</span>
+            <div class="playing-tag" id="deck-status-tag" style="display: none;">PLAYING</div>
+          </div>
+          <div class="tile-content-node deck-layout">
+            <div class="deck-main-row">
+              <button class="deck-play-btn" id="deck-play-btn" disabled>
+                <!-- Play Icon (Fallback default) -->
+                <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+              </button>
+              
+              <div class="deck-info-area">
+                <div class="deck-title-row">
+                  <span class="deck-title-text" id="deck-music-title">현재 로드된 음악 없음</span>
+                  <span class="deck-time-display" id="deck-time-display">0:00 / 0:00</span>
+                </div>
+                
+                <div class="deck-progress-wrap">
+                  <input 
+                    type="range" 
+                    min="0" 
+                    max="100" 
+                    value="0" 
+                    class="deck-slider" 
+                    id="deck-slider"
+                    disabled
+                  />
+                  <div class="slider-glow" id="deck-slider-glow" style="width: 0%;"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Tile Size Control Bar -->
+      <div class="grid-controls-bar glass-card">
+        <div class="control-group">
+          <!-- Layout Icon -->
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6366f1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="3" y1="9" x2="21" y2="9"></line><line x1="9" y1="21" x2="9" y2="9"></line></svg>
+          <span>타일 크기 조절</span>
+        </div>
+        <input 
+          type="range" 
+          min="150" 
+          max="400" 
+          value="260" 
+          class="tile-slider" 
+          id="grid-size-range"
+        />
+        <div class="size-label" id="grid-size-val">260px</div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const API_BASE = "https://freeing-wake-timing.ngrok-free.dev";
+    
+    // Application State
+    let messages = [];
+    let isLoading = false;
+    let isResizing = false;
+    let tileSize = 260;
+    let chatWidth = window.innerWidth * 0.35;
+    
+    let settings = {
+      bg_image: null,
+      music_url: null,
+      music_title: '현재 로드된 음악 없음',
+      font_size: 24,
+      mode: 'live',
+      is_playing: true,
+      current_time: 0,
+      duration: 0,
+      show_character: true
+    };
+
+    // DOM Elements
+    const chatPanel = document.getElementById('chat-panel');
+    const resizer = document.getElementById('resizer');
+    const chatMessages = document.getElementById('chat-messages');
+    const emptyChatState = document.getElementById('empty-chat-state');
+    const chatForm = document.getElementById('chat-form');
+    const chatInput = document.getElementById('chat-input');
+    const chatSendBtn = document.getElementById('chat-send-btn');
+    const modularGrid = document.getElementById('modular-grid');
+    
+    const modeBtnWait = document.getElementById('mode-btn-wait');
+    const modeBtnLive = document.getElementById('mode-btn-live');
+    const fontSizeRange = document.getElementById('font-size-range');
+    const fontSizeVal = document.getElementById('font-size-val');
+    const bgContainer = document.getElementById('bg-container');
+    const musicUploadLabel = document.getElementById('music-upload-btn-label');
+    const musicFileInput = document.getElementById('music-file-input');
+    
+    const visBtnShow = document.getElementById('vis-btn-show');
+    const visBtnHide = document.getElementById('vis-btn-hide');
+    const visHintText = document.getElementById('vis-hint-text');
+    
+    const deckPlayBtn = document.getElementById('deck-play-btn');
+    const deckStatusTag = document.getElementById('deck-status-tag');
+    const deckMusicTitle = document.getElementById('deck-music-title');
+    const deckTimeDisplay = document.getElementById('deck-time-display');
+    const deckSlider = document.getElementById('deck-slider');
+    const deckSliderGlow = document.getElementById('deck-slider-glow');
+    
+    const gridSizeRange = document.getElementById('grid-size-range');
+    const gridSizeVal = document.getElementById('grid-size-val');
+
+    // Initialize Layout
+    chatPanel.style.width = chatWidth + 'px';
+
+    // 1. Resizing Panel Event Handlers
+    resizer.addEventListener('mousedown', (e) => {
+      isResizing = true;
+      document.body.style.cursor = 'col-resize';
+      resizer.classList.add('active');
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (!isResizing) return;
+      const newWidth = e.clientX - 24; 
+      if (newWidth > 300 && newWidth < window.innerWidth - 600) {
+        chatWidth = newWidth;
+        chatPanel.style.width = chatWidth + 'px';
+      }
+    });
+
+    window.addEventListener('mouseup', () => {
+      if (isResizing) {
+        isResizing = false;
+        document.body.style.cursor = 'default';
+        resizer.classList.remove('active');
+      }
+    });
+
+    // 2. Chat Rendering and Submitting
+    function formatTime(seconds) {
+      if (isNaN(seconds) || seconds === null) return "0:00";
+      const mins = Math.floor(seconds / 60);
+      const secs = Math.floor(seconds % 60);
+      return mins + ":" + secs.toString().padStart(2, '0');
+    }
+
+    function renderChat() {
+      if (messages.length === 0) {
+        emptyChatState.style.display = 'flex';
+        // Remove existing message bubbles if any
+        const messageBoxes = chatMessages.querySelectorAll('.message-box, .typing-dots-mini');
+        messageBoxes.forEach(el => el.remove());
+        return;
+      }
+
+      emptyChatState.style.display = 'none';
+      
+      // Clean previous messages but keep template
+      const existing = chatMessages.querySelectorAll('.message-box, .typing-dots-mini');
+      existing.forEach(el => el.remove());
+
+      messages.forEach(msg => {
+        const msgBox = document.createElement('div');
+        msgBox.className = 'message-box ' + msg.role;
+        
+        const header = document.createElement('div');
+        header.className = 'msg-header';
+        header.textContent = msg.role === 'user' ? 'ME' : 'AI BROADCAST';
+        
+        const bubble = document.createElement('div');
+        bubble.className = 'msg-bubble';
+        bubble.textContent = msg.content;
+        
+        msgBox.appendChild(header);
+        msgBox.appendChild(bubble);
+        chatMessages.appendChild(msgBox);
+      });
+
+      if (isLoading) {
+        const loading = document.createElement('div');
+        loading.className = 'typing-dots-mini';
+        loading.textContent = '...';
+        chatMessages.appendChild(loading);
+      }
+
+      chatMessages.scrollTop = chatMessages.scrollHeight;
+    }
+
+    chatForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const text = chatInput.value.trim();
+      if (!text || isLoading) return;
+
+      messages.push({ role: 'user', content: text });
+      chatInput.value = '';
+      isLoading = true;
+      renderChat();
+
+      try {
+        const res = await fetch(API_BASE + "/chat", {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message: text })
+        });
+        
+        if (res.ok) {
+          const data = await res.json();
+          messages.push({ role: 'ai', content: data.response });
+        } else {
+          messages.push({ role: 'ai', content: "에러가 발생했습니다. 백엔드 서버를 확인해 주세요." });
+        }
+      } catch (err) {
+        console.error(err);
+        messages.push({ role: 'ai', content: "서버에 연결할 수 없습니다. (FastAPI가 꺼져있을 수 있습니다)" });
+      } finally {
+        isLoading = false;
+        renderChat();
+      }
+    });
+
+    // 3. API Broadcast Settings Handlers
+    async function fetchSettings() {
+      try {
+        const res = await fetch(API_BASE + "/broadcast-settings");
+        if (res.ok) {
+          const data = await res.json();
+          settings = data;
+          updateUIElements();
+        }
+      } catch (e) {
+        console.error("Settings sync error:", e);
+      }
+    }
+
+    async function updateSettings(updates) {
+      try {
+        const res = await fetch(API_BASE + "/broadcast-settings", {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(updates)
+        });
+        if (res.ok) {
+          const data = await res.json();
+          settings = data;
+          updateUIElements();
+        }
+      } catch (e) {
+        console.error("Settings update error:", e);
+      }
+    }
+
+    function updateUIElements() {
+      // 3.1 Mode Tile
+      if (settings.mode === 'wait') {
+        modeBtnWait.classList.add('active');
+        modeBtnLive.classList.remove('active', 'live');
+      } else {
+        modeBtnWait.classList.remove('active');
+        modeBtnLive.classList.add('active', 'live');
+      }
+
+      // 3.2 Font Size
+      fontSizeRange.value = settings.font_size;
+      fontSizeVal.textContent = settings.font_size;
+
+      // 3.3 Background Image Tile
+      if (settings.bg_image) {
+        bgContainer.innerHTML = `
+          <div class="preview-img-node" style="background-image: url(${settings.bg_image})">
+            <label class="edit-trigger">
+              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
+              <input type="file" id="bg-file-input" hidden accept="image/*" />
+            </label>
+          </div>
+        `;
+        document.getElementById('bg-file-input').addEventListener('change', handleBgUpload);
+      } else {
+        bgContainer.innerHTML = `
+          <label class="upload-placeholder-node" style="width:100%; height:100%; display:flex; justify-content:center; align-items:center;">
+            <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
+            <span>배경 선택</span>
+            <input type="file" id="bg-file-input" hidden accept="image/*" />
+          </label>
+        `;
+        document.getElementById('bg-file-input').addEventListener('change', handleBgUpload);
+      }
+
+      // 3.4 BGM upload button label
+      if (settings.music_url) {
+        musicUploadLabel.textContent = "음악 변경";
+      } else {
+        musicUploadLabel.textContent = "음악 로드";
+      }
+
+      // 3.5 Character Visibility Toggle
+      if (settings.show_character !== false) {
+        visBtnShow.classList.add('active', 'show');
+        visBtnHide.classList.remove('active', 'hide');
+        visHintText.textContent = "캐릭터가 화면에 보입니다";
+      } else {
+        visBtnShow.classList.remove('active', 'show');
+        visBtnHide.classList.add('active', 'hide');
+        visHintText.textContent = "캐릭터가 숨겨졌습니다";
+      }
+
+      // 3.6 BGM Deck Panel
+      deckMusicTitle.textContent = settings.music_title || "현재 로드된 음악 없음";
+      deckTimeDisplay.textContent = formatTime(settings.current_time) + " / " + formatTime(settings.duration);
+      
+      if (settings.music_url) {
+        deckPlayBtn.removeAttribute('disabled');
+        deckSlider.removeAttribute('disabled');
+        deckSlider.max = settings.duration || 100;
+        deckSlider.value = settings.current_time || 0;
+        
+        const percentage = settings.duration ? (settings.current_time / settings.duration) * 100 : 0;
+        deckSliderGlow.style.width = percentage + "%";
+      } else {
+        deckPlayBtn.setAttribute('disabled', 'true');
+        deckSlider.setAttribute('disabled', 'true');
+        deckSlider.value = 0;
+        deckSliderGlow.style.width = "0%";
+      }
+
+      if (settings.is_playing && settings.music_url) {
+        deckPlayBtn.innerHTML = `
+          <!-- Pause Icon -->
+          <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>
+        `;
+        deckStatusTag.style.display = 'block';
+      } else {
+        deckPlayBtn.innerHTML = `
+          <!-- Play Icon -->
+          <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+        `;
+        deckStatusTag.style.display = 'none';
+      }
+    }
+
+    // 4. File uploads Base64 converters
+    function handleBgUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        updateSettings({ bg_image: event.target.result });
+      };
+      reader.readAsDataURL(file);
+    }
+
+    musicFileInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        updateSettings({
+          music_url: event.target.result,
+          music_title: file.name,
+          current_time: 0,
+          is_playing: false
+        });
+      };
+      reader.readAsDataURL(file);
+    });
+
+    // 5. Controls Events Action Binding
+    modeBtnWait.addEventListener('click', () => updateSettings({ mode: 'wait' }));
+    modeBtnLive.addEventListener('click', () => updateSettings({ mode: 'live' }));
+
+    fontSizeRange.addEventListener('input', (e) => {
+      const size = parseInt(e.target.value);
+      fontSizeVal.textContent = size; // Responsive immediate client view
+      updateSettings({ font_size: size });
+    });
+
+    visBtnShow.addEventListener('click', () => updateSettings({ show_character: true }));
+    visBtnHide.addEventListener('click', () => updateSettings({ show_character: false }));
+
+    deckPlayBtn.addEventListener('click', () => {
+      if (!settings.music_url) return;
+      updateSettings({ is_playing: !settings.is_playing });
+    });
+
+    deckSlider.addEventListener('input', (e) => {
+      const seekTime = parseFloat(e.target.value);
+      deckSliderGlow.style.width = (seekTime / (settings.duration || 1)) * 100 + "%";
+      deckTimeDisplay.textContent = formatTime(seekTime) + " / " + formatTime(settings.duration);
+    });
+
+    deckSlider.addEventListener('change', (e) => {
+      const seekTime = parseFloat(e.target.value);
+      updateSettings({ current_time: seekTime });
+    });
+
+    gridSizeRange.addEventListener('input', (e) => {
+      tileSize = parseInt(e.target.value);
+      gridSizeVal.textContent = tileSize + "px";
+      modularGrid.style.setProperty('--tile-size', tileSize + "px");
+    });
+
+    // Initial Fetch & Polling synchronization (1s interval)
+    fetchSettings();
+    setInterval(fetchSettings, 1000);
+  </script>
+</body>
 </html>

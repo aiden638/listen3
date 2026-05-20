@@ -2,11 +2,12 @@ import os
 import json
 import re
 import time
+import requests
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
-import google.generativeai as genai
 from dotenv import load_dotenv
+from typing import Optional
 
 load_dotenv()
 
@@ -31,14 +32,38 @@ app = FastAPI()
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_credentials=True,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
-if GEMINI_API_KEY:
-    genai.configure(api_key=GEMINI_API_KEY)
+
+def generate_content_via_api(prompt: str) -> str:
+    if not GEMINI_API_KEY:
+        raise Exception("GEMINI_API_KEY is not configured in the environment variables.")
+    
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={GEMINI_API_KEY}"
+    headers = {"Content-Type": "application/json"}
+    payload = {
+        "contents": [
+            {
+                "parts": [
+                    {"text": prompt}
+                ]
+            }
+        ]
+    }
+    
+    response = requests.post(url, headers=headers, json=payload)
+    if response.status_code != 200:
+        raise Exception(f"Gemini API error ({response.status_code}): {response.text}")
+        
+    res_data = response.json()
+    try:
+        return res_data["candidates"][0]["content"]["parts"][0]["text"]
+    except (KeyError, IndexError) as e:
+        raise Exception(f"Failed to parse Gemini API response: {e}. Full response: {res_data}")
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 PROMPTS_DIR = os.path.join(BASE_DIR, "prompts")
@@ -61,10 +86,10 @@ class SettingsUpdate(BaseModel):
     music_title: str = None
     font_size: int = None
     mode: str = None
-    is_playing: bool | None = None
-    current_time: float | None = None
-    duration: float | None = None
-    show_character: bool | None = None
+    is_playing: Optional[bool] = None
+    current_time: Optional[float] = None
+    duration: Optional[float] = None
+    show_character: Optional[bool] = None
 
 def get_assembled_prompt():
     template_path = os.path.join(PROMPTS_DIR, "template.txt")
@@ -153,12 +178,9 @@ async def update_broadcast_settings(settings: SettingsUpdate):
 async def chat(request: ChatRequest):
     system_prompt = get_assembled_prompt()
     try:
-        model = genai.GenerativeModel("gemini-2.5-flash")
-        
         # 1. AI 답변 생성
         full_prompt = f"System: {system_prompt}\n\nUser: {request.message}"
-        response = model.generate_content(full_prompt)
-        ai_text = response.text
+        ai_text = generate_content_via_api(full_prompt)
         
         # 2. 파일 경로 설정
         history_path = os.path.join(PROMPTS_DIR, "chat_history.txt")
@@ -191,8 +213,7 @@ async def chat(request: ChatRequest):
             
             # 요약 생성 요청
             summary_prompt = f"다음은 대화의 일부와 기존 요약본이다. 이를 합쳐서 핵심 내용을 짧게 요약해줘.대화 내용은 무조건 빠짐 없이 기억되어야 해. \n\n기존 요약: {old_memory}\n새로운 대화: {to_summarize}"
-            summary_response = model.generate_content(summary_prompt)
-            new_memory = summary_response.text.strip()
+            new_memory = generate_content_via_api(summary_prompt).strip()
             
             # 파일 업데이트
             with open(memory_path, "w", encoding="utf-8") as f:

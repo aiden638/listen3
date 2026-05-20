@@ -1,20 +1,11 @@
 {
   "name": "display",
-  "private": true,
   "version": "1.0.0",
-  "type": "module",
+  "private": true,
+  "description": "들어줘 - 방송 송출 화면 (Zero-Dependency Node 8.10.0 호환버전)",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "preview": "vite preview"
+    "dev": "node server.js 5174"
   },
-  "dependencies": {
-    "lucide-react": "^1.11.0",
-    "react": "^19.2.5",
-    "react-dom": "^19.2.5"
-  },
-  "devDependencies": {
-    "@vitejs/plugin-react": "^6.0.1",
-    "vite": "^8.0.10"
-  }
+  "dependencies": {},
+  "devDependencies": {}
 }
